@@ -5,7 +5,7 @@ import boss_arena_core as bac
 class BossArenaEnv(gym.Env):
     def __init__(self, config=None, c_time=0.001, c_hit=0.01, c_dmg=0.02,
                  r_win=10.0, r_death=10.0, tentacle_shaping=0.0,
-                 shaping_gamma=0.999):
+                 shaping_gamma=0.999, include_tentacle_hit_done=False):
         config = config if config is not None else bac.Config()
         self.world = bac.World(config)
         self.player_radius = float(config.playerRadius)
@@ -16,10 +16,26 @@ class BossArenaEnv(gym.Env):
         self.c_dmg = c_dmg
         self.r_win = r_win
         self.r_death = r_death
-        self.observation_space = gym.spaces.Box(-1.0, 1.0, (bac.World.OBS_SIZE,), np.float32)
+        self.include_tentacle_hit_done = bool(include_tentacle_hit_done)
+        obs_size = bac.World.OBS_SIZE + int(self.include_tentacle_hit_done)
+        self.observation_space = gym.spaces.Box(
+            -1.0, 1.0, (obs_size,), np.float32
+        )
         self.action_space = gym.spaces.MultiDiscrete([9, 16, 2, 2])
         self.tentacle_shaping = tentacle_shaping
         self.shaping_gamma = shaping_gamma
+
+    def _observe(self):
+        obs = self.world.observe()
+
+        if not self.include_tentacle_hit_done:
+            return obs
+
+        flag = np.array(
+            [self.world.tentacle_hit_done()],
+            dtype=np.float32,
+        )
+        return np.concatenate((obs, flag))
 
     def _tentacle_potential(self, obs):
         if obs[9] > 0.5:  # щупальце неактивно
@@ -52,11 +68,11 @@ class BossArenaEnv(gym.Env):
         super().reset(seed=seed)
         ep_seed = int(self.np_random.integers(2**31))
         self.world.reset(ep_seed)
-        obs = self.world.observe()
+        obs = self._observe()
         return (obs, {})
 
     def step(self, action):
-        potential_before = self._tentacle_potential(self.world.observe())
+        potential_before = self._tentacle_potential(self._observe())
 
         move, aim, shield, fire = (int(x) for x in action)
         r = self.world.step(move, aim, bool(shield), bool(fire))
@@ -70,7 +86,7 @@ class BossArenaEnv(gym.Env):
         )
         terminated = r.bossKilled or r.playerDead
         truncated = r.truncated and not terminated
-        obs = self.world.observe()
+        obs = self._observe()
 
         potential_after = (
             0.0 if terminated else self._tentacle_potential(obs)

@@ -12,6 +12,10 @@ def stand_and_fire(obs):
     return np.array([0, 12, 0, 1])
 
 check_env(BossArenaEnv(), skip_render_check=True)
+check_env(
+    BossArenaEnv(include_tentacle_hit_done=True),
+    skip_render_check=True,
+)
 
 # смерть стоя: 540 шагов, награда = -12.64
 steps, total, terminated, info, _ = run_episode(BossArenaEnv(), 42, stand)
@@ -145,18 +149,24 @@ for outcome in ("death", "win", "timeout"):
     check_potential_shaping(outcome)
 
 
-def check_hidden_tentacle_state():
+def check_hidden_tentacle_state(include_hit_done):
     config = bac.Config()
     config.darkSquaresProportion = 0.0
     config.bossShotFreq = 10**6
     config.shieldBlock = 1.0
 
-    hit_env = BossArenaEnv(config)
-    avoided_env = BossArenaEnv(config)
+    hit_env = BossArenaEnv(config, include_tentacle_hit_done=include_hit_done)
+    avoided_env = BossArenaEnv(config, include_tentacle_hit_done=include_hit_done)
 
     try:
-        hit_env.reset(seed=42)
-        avoided_env.reset(seed=42)
+        hit_obs, _ = hit_env.reset(seed=42)
+        avoided_obs, _ = avoided_env.reset(seed=42)
+        expected_size = bac.World.OBS_SIZE + int(include_hit_done)
+        assert hit_obs.shape == avoided_obs.shape == (expected_size,)
+        assert hit_env.observation_space.contains(hit_obs)
+        assert avoided_env.observation_space.contains(avoided_obs)
+        if include_hit_done:
+            assert hit_obs[-1] == avoided_obs[-1] == 0.0
 
         for step in range(1, 314):
             shield = int(240 <= step <= 300)
@@ -173,16 +183,28 @@ def check_hidden_tentacle_state():
                 [avoided_move, 12, shield, 0]
             )
 
-        np.testing.assert_array_equal(hit_obs, avoided_obs)
+        # Исходные признаки одинаковы; новый флаг различает истории.
+        np.testing.assert_array_equal(
+            hit_obs[:bac.World.OBS_SIZE], avoided_obs[:bac.World.OBS_SIZE]
+        )
+        assert hit_obs.dtype == avoided_obs.dtype == np.float32
+        if include_hit_done:
+            assert hit_obs[-1] == 1.0
+            assert avoided_obs[-1] == 0.0
         assert hit_obs[11] == 1.0  # Strike
         assert hit_obs[4] > 0.0   # переключение: щит не блокирует
 
         action = [7, 12, 0, 0]  # оба возвращаются в полосу
 
-        _, _, _, _, hit_info = hit_env.step(action)
-        _, _, _, _, avoided_info = avoided_env.step(action)
+        hit_obs, _, _, _, hit_info = hit_env.step(action)
+        avoided_obs, _, _, _, avoided_info = avoided_env.step(action)
+        if include_hit_done:
+            assert hit_obs[-1] == avoided_obs[-1] == 1.0
 
-        print("Наблюдения перед действием совпали.")
+        print(
+            f"Формат {expected_size}: первые 104 признака совпали; "
+            + ("hitDone различается." if include_hit_done else "hitDone скрыт.")
+        )
         print(
             "Урон после одного действия:",
             hit_info["dmg_from_tentacle"],
@@ -191,11 +213,22 @@ def check_hidden_tentacle_state():
 
         assert hit_info["dmg_from_tentacle"] == 0.0
         assert avoided_info["dmg_from_tentacle"] == 30.0
+
+        if include_hit_done:
+            # Новый цикл атаки сбрасывает флаг без сброса эпизода.
+            for _ in range(315, 481):
+                avoided_obs, *_ = avoided_env.step([0, 12, 0, 0])
+            assert avoided_obs[10] == 1.0
+            assert avoided_obs[-1] == 0.0
+            # В другой среде флаг ещё равен единице: проверяем reset.
+            hit_obs, _ = hit_env.reset(seed=42)
+            assert hit_obs[-1] == 0.0
     finally:
         hit_env.close()
         avoided_env.close()
 
 
-check_hidden_tentacle_state()
+for include_hit_done in (False, True):
+    check_hidden_tentacle_state(include_hit_done)
 
 print("env test OK")
