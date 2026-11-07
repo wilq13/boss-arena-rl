@@ -1,7 +1,7 @@
 from stable_baselines3 import PPO
 
 from baselines import evaluate
-from curriculum import make_attacks_1250_env, make_attacks_env
+from curriculum import make_attacks_env
 
 
 def evaluate_model(name, path):
@@ -14,7 +14,6 @@ def evaluate_model(name, path):
         return policy
 
     environments = (
-        ("1250 HP", make_attacks_1250_env),
         ("2000 HP", make_attacks_env),
     )
 
@@ -23,17 +22,17 @@ def evaluate_model(name, path):
         result = evaluate(
             env_factory,
             policy_factory,
-            seeds=range(40000, 40200),
+            seeds=range(100000, 100500),
         )
         print(result, flush=True)
 
 
 evaluate_model(
-    "Исходная модель",
-    "models/attacks_2000hp_long/best_model",
+    "До дообучения на  2000 HP",
+    "models/attacks_1750_curriculum/best_stage",
 )
 
 evaluate_model(
-    "Лучшая модель этапа 1250",
-    "models/attacks_1250_curriculum/best_stage",
+    "После 10 тысяч шагов на 2000 HP",
+    "models/attacks_2000_finetune/best_target",
 )
