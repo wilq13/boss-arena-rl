@@ -127,7 +127,7 @@ def scripted_policy(seed, tentacle=True, goo=True, dark=True):
 
 
 def escape_dark(obs):
-    observation = obs[55:].reshape(7, 7)
+    observation = obs[55:104].reshape(7, 7)
     if observation[3][3] != 1:
         return 0
 

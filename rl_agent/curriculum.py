@@ -46,14 +46,18 @@ def make_projectiles_intro_env():
     return BossArenaEnv(config=config)
 
 
-def make_attacks_env(tentacle_shaping=0.0):
+def make_attacks_env(
+    tentacle_shaping=0.0,
+    include_tentacle_hit_done=False,
+):
     config = bac.Config()
     config.darkSquaresProportion = 0.0
 
     return BossArenaEnv(
-            config=config,
-            tentacle_shaping=tentacle_shaping,
-            shaping_gamma=0.999,
+        config=config,
+        tentacle_shaping=tentacle_shaping,
+        shaping_gamma=0.999,
+        include_tentacle_hit_done=include_tentacle_hit_done,
     )
 
 
