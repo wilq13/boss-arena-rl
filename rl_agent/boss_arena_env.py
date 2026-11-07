@@ -56,15 +56,38 @@ class BossArenaEnv(gym.Env):
         return (obs, {})
 
     def step(self, action):
+        potential_before = self._tentacle_potential(self.world.observe())
+
         move, aim, shield, fire = (int(x) for x in action)
         r = self.world.step(move, aim, bool(shield), bool(fire))
-        reward = - self.c_time + self.c_hit * r.dmgToBoss - self.c_dmg * r.dmgTaken + self.r_win * r.bossKilled - self.r_death * r.playerDead
+
+        base_reward = (
+            -self.c_time
+            + self.c_hit * r.dmgToBoss
+            - self.c_dmg * r.dmgTaken
+            + self.r_win * r.bossKilled
+            - self.r_death * r.playerDead
+        )
         terminated = r.bossKilled or r.playerDead
         truncated = r.truncated and not terminated
-        info = {"dmg_to_boss" : r.dmgToBoss, "dmg_taken" : r.dmgTaken,
-                "dmg_from_goo": r.dmgFromGoo,
-                "dmg_from_tentacle": r.dmgFromTentacle,
-                "dmg_from_dark": r.dmgFromDark,
-                "is_success" : r.bossKilled}
         obs = self.world.observe()
+
+        potential_after = (
+            0.0 if terminated else self._tentacle_potential(obs)
+        )
+        shaping_reward = self.tentacle_shaping * (
+            self.shaping_gamma * potential_after - potential_before
+        )
+        reward = base_reward + shaping_reward
+
+        info = {
+            "dmg_to_boss": r.dmgToBoss,
+            "dmg_taken": r.dmgTaken,
+            "dmg_from_goo": r.dmgFromGoo,
+            "dmg_from_tentacle": r.dmgFromTentacle,
+            "dmg_from_dark": r.dmgFromDark,
+            "is_success": r.bossKilled,
+            "base_reward": base_reward,
+            "shaping_reward": shaping_reward,
+        }
         return (obs, reward, terminated, truncated, info)

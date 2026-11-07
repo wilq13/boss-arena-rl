@@ -85,4 +85,63 @@ for source in ("goo", "tentacle", "dark"):
     for shield in (False, True):
         check_damage_source(source, shield)
 
+
+def check_potential_shaping(outcome):
+    config = bac.Config()
+    config.darkSquaresProportion = 0.0
+    config.bossShotFreq = 10**6
+    if outcome == "death":
+        config.playerHP = 1.0
+        config.bossTentacleFreq = 2
+        config.bossTentacleWarning = 1
+    elif outcome == "win":
+        config.bossHP = 10.0
+        config.bossTentacleFreq = 20
+    else:
+        config.maxSteps = 250  # ограничение времени во время Warning
+
+    weight, gamma = 0.2, 0.999
+    env = BossArenaEnv(config, tentacle_shaping=weight, shaping_gamma=gamma)
+    original = BossArenaEnv(config)
+    obs, _ = env.reset(seed=42)
+    original_obs, _ = original.reset(seed=42)
+    np.testing.assert_array_equal(obs, original_obs)
+    initial_potential = env._tentacle_potential(obs)
+    discounted_shaping, discount = 0.0, 1.0
+    saw_danger = False
+    try:
+        for _ in range(config.maxSteps):
+            action = stand_and_fire(obs) if outcome == "win" else stand(obs)
+            obs, reward, terminated, truncated, info = env.step(action)
+            original_obs, original_reward, ot, otr, original_info = original.step(action)
+            np.testing.assert_array_equal(obs, original_obs)
+            assert (terminated, truncated) == (ot, otr)
+            assert original_info["shaping_reward"] == 0.0
+            assert original_reward == info["base_reward"]
+            assert np.isclose(reward, original_reward + info["shaping_reward"])
+            discounted_shaping += discount * info["shaping_reward"]
+            discount *= gamma
+            potential = env._tentacle_potential(obs)
+            saw_danger |= potential < 0
+            if terminated or truncated:
+                assert saw_danger and potential < 0
+                if outcome == "timeout":
+                    assert truncated and not terminated
+                    # TimeLimit сохраняет потенциал для согласованности с bootstrap PPO.
+                    expected = weight * (discount * potential - initial_potential)
+                else:
+                    assert terminated and not truncated
+                    assert info["is_success"] == (outcome == "win")
+                    expected = -weight * initial_potential
+                assert np.isclose(discounted_shaping, expected, atol=1e-10)
+                return
+        raise AssertionError(f"Эпизод не завершился: {outcome}")
+    finally:
+        env.close()
+        original.close()
+
+
+for outcome in ("death", "win", "timeout"):
+    check_potential_shaping(outcome)
+
 print("env test OK")
