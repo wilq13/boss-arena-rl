@@ -22,7 +22,7 @@ def evaluate_model(name, path):
         result = evaluate(
             env_factory,
             policy_factory,
-            seeds=range(120000, 120500),
+            seeds=range(130000, 130500),
         )
         print(result, flush=True)
 
@@ -38,6 +38,6 @@ evaluate_model(
 )
 
 evaluate_model(
-        "Дообучение с shaping",
-        "models/attacks_2000_shaping/best_target",
+        "Дообучение с энтропийной регуляризацией",
+        "models/attacks_2000_entropy/best_target",
 )
