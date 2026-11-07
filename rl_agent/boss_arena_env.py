@@ -4,8 +4,11 @@ import boss_arena_core as bac
 
 class BossArenaEnv(gym.Env):
     def __init__(self, config=None, c_time=0.001, c_hit=0.01, c_dmg=0.02,
-                 r_win=10.0, r_death=10.0):
-        self.world = bac.World(config if config is not None else bac.Config())
+                 r_win=10.0, r_death=10.0, tentacle_shaping=0.0,
+                 shaping_gamma=0.999):
+        config = config if config is not None else bac.Config()
+        self.world = bac.World(config)
+        self.player_radius = float(config.playerRadius)
 
         # сохранить коэффициенты в self
         self.c_time = c_time
@@ -15,6 +18,35 @@ class BossArenaEnv(gym.Env):
         self.r_death = r_death
         self.observation_space = gym.spaces.Box(-1.0, 1.0, (bac.World.OBS_SIZE,), np.float32)
         self.action_space = gym.spaces.MultiDiscrete([9, 16, 2, 2])
+        self.tentacle_shaping = tentacle_shaping
+        self.shaping_gamma = shaping_gamma
+
+    def _tentacle_potential(self, obs):
+        if obs[9] > 0.5:  # щупальце неактивно
+            return 0.0
+
+        width = 1920.0
+        radius = self.player_radius
+        x = float(obs[0]) * width
+        left = x + float(obs[13]) * width
+        right = x + float(obs[14]) * width
+
+        if x + radius <= left or x - radius >= right:
+            return 0.0  # весь круг игрока вне полосы
+
+        distances = []
+
+        if left - radius >= radius:
+            distances.append(x + radius - left)
+
+        if right + radius <= width - radius:
+            distances.append(right + radius - x)
+
+        if not distances:
+            return -1.0  # безопасный выход за края полосы недоступен
+
+        scale = right - left + 2 * radius
+        return -min(distances) / scale
 
     def reset(self, seed=None, options=None):
         super().reset(seed=seed)
