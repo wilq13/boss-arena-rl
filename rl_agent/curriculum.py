@@ -61,6 +61,16 @@ def make_attacks_env(
     )
 
 
+def make_full_env(include_tentacle_hit_done=True):
+    config = bac.Config()
+
+    return BossArenaEnv(
+        config=config,
+        include_tentacle_hit_done=include_tentacle_hit_done,
+    )
+
+
+
 def make_attacks_intro_env():
     config = bac.Config()
     config.bossHP = 1000.0
