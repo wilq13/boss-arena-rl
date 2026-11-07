@@ -7,7 +7,7 @@ from curriculum import make_attacks_env
 from eval_callback import WinRateEvalCallback
 
 env = Monitor(
-        make_attacks_env(tentacle_shaping=0.2),
+        make_attacks_env(),
         info_keywords=("is_success",),
 )
 
@@ -18,23 +18,24 @@ model = PPO.load(
         learning_rate=2e-5,
         gamma=0.999,
         target_kl=0.01,
+        ent_coef=0.005,
 )
 
 model.set_logger(configure(
-    "models/attacks_2000_shaping/logs",
+    "models/attacks_2000_entropy/logs",
     ["stdout", "csv"],
 ))
 
 checkpoint = CheckpointCallback(
         save_freq=25_000,
-        save_path="models/attacks_2000_shaping/checkpoints",
+        save_path="models/attacks_2000_entropy/checkpoints",
         name_prefix="ppo",
 )
 
 
 target_evaluation = WinRateEvalCallback(
     eval_freq=10_000,
-    best_model_path="models/attacks_2000_shaping/best_target",
+    best_model_path="models/attacks_2000_entropy/best_target",
     env_factory=make_attacks_env,
     label="target",
 )
@@ -50,5 +51,5 @@ model.learn(total_timesteps=100_000,
             ],
 )
 
-model.save("models/attacks_2000_shaping/last_model")
+model.save("models/attacks_2000_entropy/last_model")
 env.close()
