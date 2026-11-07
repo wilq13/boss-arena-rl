@@ -61,5 +61,8 @@ PYBIND11_MODULE(boss_arena_core, m) {
             return obs;
         })
         .def("step_count", &World::stepCount)
+        .def("tentacle_hit_done", [](const World& w) {
+            return w.tentacle().hitDone;
+        })
         .def_property_readonly_static("OBS_SIZE", [](py::object) { return World::OBS_SIZE; });
 }
