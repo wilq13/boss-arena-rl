@@ -22,17 +22,22 @@ def evaluate_model(name, path):
         result = evaluate(
             env_factory,
             policy_factory,
-            seeds=range(100000, 100500),
+            seeds=range(120000, 120500),
         )
         print(result, flush=True)
 
 
 evaluate_model(
-    "До дообучения на  2000 HP",
+    "Исходная модель",
     "models/attacks_1750_curriculum/best_stage",
 )
 
 evaluate_model(
-    "После 10 тысяч шагов на 2000 HP",
+    "Дообучение без  shaping",
     "models/attacks_2000_finetune/best_target",
+)
+
+evaluate_model(
+        "Дообучение с shaping",
+        "models/attacks_2000_shaping/best_target",
 )
