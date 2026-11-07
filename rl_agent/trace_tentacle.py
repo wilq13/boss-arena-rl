@@ -58,6 +58,34 @@ def movement_probabilities(model, obs):
     return probabilities.cpu().numpy()
 
 
+def compare_policies(obs):
+    models_dir = Path(__file__).resolve().parent / "models"
+    checkpoints = (
+        ("Исходная", "attacks_1750_curriculum/best_stage.zip"),
+        ("Без регуляризации", "attacks_2000_finetune/best_target.zip"),
+        ("С регуляризацией", "attacks_2000_entropy/best_target.zip"),
+    )
+
+    print("\nПолитики на одном наблюдении:")
+    print(f"{'model':<20} {'left':>12} {'into_band':>12} {'V':>8}")
+
+    for name, path in checkpoints:
+        candidate = PPO.load(models_dir / path, device="cpu")
+        candidate.policy.set_training_mode(False)
+
+        probabilities = movement_probabilities(candidate, obs)
+        value = critic_value(candidate, obs)
+
+        # В этой конкретной позиции все три левых движения
+        # пересекают полосу: down-left, left, up-left.
+        into_band = float(probabilities[[6, 7, 8]].sum())
+
+        print(
+            f"{name:<20} {probabilities[7]:12.4%} "
+            f"{into_band:12.4%} {value:8.3f}"
+        )
+
+
 def compare_moves(model, seed, history, action, expected_obs):
     print("\nАльтернативы из одного состояния:")
     print(
@@ -125,6 +153,8 @@ def main():
 
                 for name, probability in zip(MOVES, probabilities):
                     print(f"  {name:<10}: {probability:.2%}")
+
+                compare_policies(obs)
 
                 compare_moves(
                     model,
