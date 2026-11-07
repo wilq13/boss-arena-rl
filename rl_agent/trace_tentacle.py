@@ -48,11 +48,60 @@ def critic_value(model, obs):
     return float(value.item())
 
 
+def movement_probabilities(model, obs):
+    obs_tensor, _ = model.policy.obs_to_tensor(obs)
+
+    with torch.no_grad():
+        distribution = model.policy.get_distribution(obs_tensor)
+        probabilities = distribution.distribution[0].probs[0]
+
+    return probabilities.cpu().numpy()
+
+
+def compare_moves(model, seed, history, action, expected_obs):
+    print("\nАльтернативы из одного состояния:")
+    print(
+        f"{'move':<8} {'reward':>8} {'dmg':>6} "
+        f"{'dead':>6} {'V_next':>8} {'target':>8}"
+    )
+
+    for move in (7, 0, 3):  # left, stay, right
+        branch = make_attacks_env()
+        try:
+            branch_obs, _ = branch.reset(seed=seed)
+
+            for previous_action in history:
+                branch_obs, _, _, _, _ = branch.step(previous_action)
+
+            np.testing.assert_array_equal(branch_obs, expected_obs)
+
+            alternative = action.copy()
+            alternative[0] = move
+
+            next_obs, reward, terminated, truncated, info = (
+                branch.step(alternative)
+            )
+            next_value = (
+                0.0 if terminated else critic_value(model, next_obs)
+            )
+            target = reward + model.gamma * next_value
+            dead = terminated and not info["is_success"]
+
+            print(
+                f"{MOVES[move]:<8} {reward:8.3f} "
+                f"{info['dmg_taken']:6.1f} {str(dead):>6} "
+                f"{next_value:8.3f} {target:8.3f}"
+            )
+        finally:
+            branch.close()
+
+
 def main():
     model = PPO.load(MODEL_PATH, device="cpu")
     env = make_attacks_env()
     config = bac.Config()
     obs, _ = env.reset(seed=100010)
+    history = []
     total_reward = 0.0
     total_damage = 0.0
     boss_damage = 0.0
@@ -70,9 +119,25 @@ def main():
     try:
         while True:
             action, _ = model.predict(obs, deterministic=True)
+            if env.world.step_count() == 1263:
+                probabilities = movement_probabilities(model, obs)
+                print("\nВероятности движений перед шагом 1264:")
+
+                for name, probability in zip(MOVES, probabilities):
+                    print(f"  {name:<10}: {probability:.2%}")
+
+                compare_moves(
+                    model,
+                    seed=100010,
+                    history=history,
+                    action=action,
+                    expected_obs=obs,
+                )
+
             before = describe(obs, config)
             value_before = critic_value(model, obs)
             obs, reward, terminated, truncated, info = env.step(action)
+            history.append(action.copy())
             value_after = 0.0 if terminated else critic_value(model, obs)
             td_error = reward + model.gamma * value_after - value_before
             after = describe(obs, config)
