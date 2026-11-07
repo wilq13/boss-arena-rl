@@ -144,4 +144,58 @@ def check_potential_shaping(outcome):
 for outcome in ("death", "win", "timeout"):
     check_potential_shaping(outcome)
 
+
+def check_hidden_tentacle_state():
+    config = bac.Config()
+    config.darkSquaresProportion = 0.0
+    config.bossShotFreq = 10**6
+    config.shieldBlock = 1.0
+
+    hit_env = BossArenaEnv(config)
+    avoided_env = BossArenaEnv(config)
+
+    try:
+        hit_env.reset(seed=42)
+        avoided_env.reset(seed=42)
+
+        for step in range(1, 314):
+            shield = int(240 <= step <= 300)
+
+            # Первый игрок получает удар под полным щитом,
+            # затем выходит вправо.
+            hit_move = 3 if 301 <= step <= 313 else 0
+
+            # Второй заранее выходит и не получает удар.
+            avoided_move = 3 if 241 <= step <= 253 else 0
+
+            hit_obs, *_ = hit_env.step([hit_move, 12, shield, 0])
+            avoided_obs, *_ = avoided_env.step(
+                [avoided_move, 12, shield, 0]
+            )
+
+        np.testing.assert_array_equal(hit_obs, avoided_obs)
+        assert hit_obs[11] == 1.0  # Strike
+        assert hit_obs[4] > 0.0   # переключение: щит не блокирует
+
+        action = [7, 12, 0, 0]  # оба возвращаются в полосу
+
+        _, _, _, _, hit_info = hit_env.step(action)
+        _, _, _, _, avoided_info = avoided_env.step(action)
+
+        print("Наблюдения перед действием совпали.")
+        print(
+            "Урон после одного действия:",
+            hit_info["dmg_from_tentacle"],
+            avoided_info["dmg_from_tentacle"],
+        )
+
+        assert hit_info["dmg_from_tentacle"] == 0.0
+        assert avoided_info["dmg_from_tentacle"] == 30.0
+    finally:
+        hit_env.close()
+        avoided_env.close()
+
+
+check_hidden_tentacle_state()
+
 print("env test OK")
