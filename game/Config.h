@@ -24,7 +24,7 @@ struct Config {
     int maxSteps = 7200; // шаги
 
     float darkSquaresProportion = 0.25f;
-    float darkSquaresPower = 10.f; // HP/c
+    float darkSquaresPower = 2.f; // HP/c
 
 
 };

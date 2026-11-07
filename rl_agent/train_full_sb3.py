@@ -27,7 +27,7 @@ def main():
 
     obs_size = 105
     source = ROOT / "models/attacks_2000_hit_done/initial_model.zip"
-    run_dir = ROOT / "models/full_game" / f"seed{args.seed}"
+    run_dir = ROOT / "models/full_game_floor2" / f"seed{args.seed}"
     if run_dir.exists() and not args.check_only:
         raise FileExistsError(f"Каталог результатов уже существует: {run_dir}")
 
