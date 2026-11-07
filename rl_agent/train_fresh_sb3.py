@@ -6,7 +6,10 @@ from stable_baselines3.common.logger import configure
 from curriculum import make_attacks_env
 from eval_callback import WinRateEvalCallback
 
-env = Monitor(make_attacks_env(), info_keywords=("is_success",))
+env = Monitor(
+        make_attacks_env(tentacle_shaping=0.2),
+        info_keywords=("is_success",),
+)
 
 model = PPO.load(
         "models/attacks_1750_curriculum/best_stage",
@@ -18,20 +21,20 @@ model = PPO.load(
 )
 
 model.set_logger(configure(
-    "models/attacks_2000_finetune/logs",
+    "models/attacks_2000_shaping/logs",
     ["stdout", "csv"],
 ))
 
 checkpoint = CheckpointCallback(
         save_freq=25_000,
-        save_path="models/attacks_2000_finetune/checkpoints",
+        save_path="models/attacks_2000_shaping/checkpoints",
         name_prefix="ppo",
 )
 
 
 target_evaluation = WinRateEvalCallback(
     eval_freq=10_000,
-    best_model_path="models/attacks_2000_finetune/best_target",
+    best_model_path="models/attacks_2000_shaping/best_target",
     env_factory=make_attacks_env,
     label="target",
 )
@@ -47,5 +50,5 @@ model.learn(total_timesteps=100_000,
             ],
 )
 
-model.save("models/attacks_2000_finetune/last_model")
+model.save("models/attacks_2000_shaping/last_model")
 env.close()
