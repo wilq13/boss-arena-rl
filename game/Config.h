@@ -17,7 +17,7 @@ struct Config {
     float bossShotRadius = 20.f; // px
     float bossShotPower = 5.f; // HP
     int bossTentacleFreq = 240; // шаги
-    float bossTentaclePower = 30.f; // HP
+    float bossTentaclePower = 15.f; // HP
     int bossTentacleWarning = 60; // шаги
     int bossTentacleDuration = 18; // шаги
     int bossTentacleCols = 2; // колонки
