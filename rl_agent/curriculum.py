@@ -1,7 +1,7 @@
 import boss_arena_core as bac
 from boss_arena_env import BossArenaEnv
 
-def make_easy_env():
+def make_easy_env(include_tentacle_hit_done=False):
     config = bac.Config()
 
     config.bossHP = 200.0
@@ -10,7 +10,10 @@ def make_easy_env():
     config.darkSquaresProportion = 0.0
     config.maxSteps = 1800
 
-    return BossArenaEnv(config=config)
+    return BossArenaEnv(
+        config=config,
+        include_tentacle_hit_done=include_tentacle_hit_done,
+    )
 
 
 def make_medium_env():
